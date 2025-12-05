@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>⚙️ Symbiotic Chain</title>
+    <style>
+      body {
+        margin: 0;
+        background: #000;
+        color: #bfff00;
+        font-family: monospace;
+        text-align: center;
+        overflow: hidden;
+      }
+      h1 {
+        margin: 10px;
+      }
+      canvas {
+        display: block;
+        margin: auto;
+        border: 2px solid #bfff00;
+        background: radial-gradient(circle at center, #001100, #000000);
+        box-shadow: 0 0 25px #bfff00;
+      }
+      #score {
+        font-size: 20px;
+        margin-top: 10px;
+      }
+      #restart {
+        display: none;
+        background: #111;
+        border: 2px solid #bfff00;
+        color: #bfff00;
+        font-size: 1rem;
+        padding: 10px 20px;
+        margin-top: 15px;
+        border-radius: 8px;
+        cursor: pointer;
+        box-shadow: 0 0 10px #bfff00;
+      }
+      #restart:hover {
+        background: #222;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>⚙️ Symbiotic Chain</h1>
+    <canvas id="chain"></canvas>
+    <div id="score">Trust: 0</div>
+    <button id="restart">Restart Chain</button>
+
+    <script>
+      const canvas = document.getElementById("chain");
+      const ctx = canvas.getContext("2d");
+      const scoreEl = document.getElementById("score");
+      const restartBtn = document.getElementById("restart");
+
+      let width, height, player, orbs, blocks, trust, speed, gameOver, pulse;
+
+      function resizeCanvas() {
+        width = window.innerWidth;
+        height = window.innerHeight * 0.8;
+        canvas.width = width;
+        canvas.height = height;
+      }
+      window.addEventListener("resize", resizeCanvas);
+
+      function resetGame() {
+        player = {
+          x: 100,
+          y: height / 2,
+          r: 15,
+          dy: 0,
+        };
+        orbs = [];
+        blocks = [];
+        trust = 0;
+        speed = 5;
+        gameOver = false;
+        pulse = 0;
+        restartBtn.style.display = "none";
+      }
+
+      function spawnOrb() {
+        orbs.push({
+          x: width + 20,
+          y: Math.random() * (height - 30) + 15,
+          r: 10,
+        });
+      }
+
+      function spawnBlock() {
+        blocks.push({
+          x: width + 20,
+          y: Math.random() * (height - 40) + 20,
+          w: 30,
+          h: 30,
+        });
+      }
+
+      function drawBackground() {
+        pulse += 0.03;
+        const gradient = ctx.createRadialGradient(
+          width / 2,
+          height / 2,
+          50 + Math.sin(pulse) * 20,
+          width / 2,
+          height / 2,
+          width
+        );
+        gradient.addColorStop(0, "#001100");
+        gradient.addColorStop(1, "#000000");
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, width, height);
+      }
+
+      function drawPlayer() {
+        ctx.beginPath();
+        ctx.fillStyle = "#bfff00";
+        ctx.shadowBlur = 20;
+        ctx.shadowColor = "#bfff00";
+        ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      function drawOrbs() {
+        orbs.forEach((orb) => {
+          ctx.beginPath();
+          ctx.fillStyle = "#bfff00";
+          ctx.shadowBlur = 15;
+          ctx.shadowColor = "#bfff00";
+          ctx.arc(orb.x, orb.y, orb.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        });
+      }
+
+      function drawBlocks() {
+        blocks.forEach((block) => {
+          ctx.fillStyle = "#ff0040";
+          ctx.shadowBlur = 20;
+          ctx.shadowColor = "#ff0040";
+          ctx.fillRect(block.x, block.y, block.w, block.h);
+          ctx.shadowBlur = 0;
+        });
+      }
+
+      function update() {
+        if (gameOver) return;
+
+        drawBackground();
+
+        // Player physics
+        player.y += player.dy;
+        player.y = Math.max(player.r, Math.min(height - player.r, player.y));
+        player.dy *= 0.9; // friction
+
+        // Move orbs and blocks
+        orbs.forEach((o) => (o.x -= speed));
+        blocks.forEach((b) => (b.x -= speed));
+
+        // Spawn new elements
+        if (Math.random() < 0.02) spawnOrb();
+        if (Math.random() < 0.03) spawnBlock();
+
+        // Remove offscreen
+        orbs = orbs.filter((o) => o.x > -20);
+        blocks = blocks.filter((b) => b.x > -40);
+
+        // Collisions
+        orbs.forEach((orb, i) => {
+          const dist = Math.hypot(player.x - orb.x, player.y - orb.y);
+          if (dist < player.r + orb.r) {
+            trust += 10;
+            orbs.splice(i, 1);
+          }
+        });
+
+        blocks.forEach((block) => {
+          if (
+            player.x + player.r > block.x &&
+            player.x - player.r < block.x + block.w &&
+            player.y + player.r > block.y &&
+            player.y - player.r < block.y + block.h
+          ) {
+            gameOver = true;
+            scoreEl.innerText = "💀 Chain Integrity Compromised 💀";
+            restartBtn.style.display = "inline-block";
+          }
+        });
+
+        // Speed increase over time
+        speed += 0.001;
+
+        drawOrbs();
+        drawBlocks();
+        drawPlayer();
+
+        scoreEl.innerText = `Trust: ${trust}`;
+        requestAnimationFrame(update);
+      }
+
+      // Controls
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowUp" || e.key === "w") player.dy = -6;
+        if (e.key === "ArrowDown" || e.key === "s") player.dy = 6;
+      });
+
+      // Mobile touch
+      canvas.addEventListener("touchstart", (e) => {
+        const y = e.touches[0].clientY;
+        if (y < height / 2) player.dy = -6;
+        else player.dy = 6;
+      });
+
+      restartBtn.addEventListener("click", () => {
+        resetGame();
+        update();
+      });
+
+      // Init
+      resizeCanvas();
+      resetGame();
+      update();
+    </script>
+  </body>
+</html>
